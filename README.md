@@ -18,6 +18,8 @@ Each step is validated against tracker data with known ground truth and realisti
 | `trackcal/pivot.py` | Pivot calibration: least-squares tip offset of a tracked probe swivelled in a divot |
 | `trackcal/handeye.py` | Robot hand-eye calibration (AX = XB) with two independent closed forms, Park-Martin and Tsai-Lenz, plus OpenCV's when the build includes it |
 | `trackcal/simulate.py` | Synthetic arrays, pivot sweeps and robot stations with tracking and joint noise |
+| `cpp/include/trackcal/core.hpp` | Header-only C++17 core: Horn quaternion registration (Jacobi eigensolver), pivot calibration (Cholesky), pruned marker-identification search |
+| `cpp/pivot_cli.cpp` | `pivot_calibrate` command-line tool that reads tracker CSV exports |
 
 ## Sample report
 
@@ -46,6 +48,54 @@ Simulated TRE over 500 trials matches the analytical prediction to within a
 few hundredths of a millimetre. It also shows error growing with distance from
 the fiducials, which is why reference arrays go close to the surgical level.
 The full report is in [docs/sample_report.md](docs/sample_report.md).
+
+## C++ core
+
+The registration, pivot calibration and marker identification are also
+implemented as a dependency-free, header-only C++17 library. It is exposed to
+Python through a C ABI (`ctypes`), and the tests check that it gives the same
+answers as the NumPy versions.
+
+```bash
+cmake -S cpp -B build
+cmake --build build --config Release     # library goes into trackcal/
+ctest --test-dir build -C Release        # C++ unit tests
+python examples/benchmark_native.py
+```
+
+Pass `backend="native"` to `paired_point`, `pivot_calibration` or `identify`.
+
+Marker identification with three arrays plus stray reflections in view:
+
+```
+ points in view  python ms   C++ ms  speed-up  same answer
+             12      291.2    0.065     4471x         True
+             16      765.5    0.062    12274x         True
+             20     2340.2    0.076    30931x         True
+             24     5667.3    0.076    74432x         True
+```
+
+Most of that gain comes from the algorithm rather than the language. The C++
+version prunes a labelling as soon as one distance mismatch exceeds the best
+found so far, while the Python version scores every permutation. It's the
+difference between a search that keeps up with a 60 Hz tracker and one that
+doesn't once reflections appear.
+
+### Command-line pivot calibration
+
+```bash
+python examples/make_pivot_csv.py results/pivot_poses.csv   # or use a real tracker export
+./build/pivot_calibrate results/pivot_poses.csv
+```
+```
+poses          : 40
+tip in tool    : 1.919 -2.823 -179.907 mm
+pivot in world : 99.881 50.167 -1199.926 mm
+RMS residual   : 0.600 mm  (PASS)
+```
+
+The CSV format is one pose per line, either `tx,ty,tz,qw,qx,qy,qz` or 16
+numbers for a row-major 4x4 matrix.
 
 ## Usage
 

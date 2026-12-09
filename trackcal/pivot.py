@@ -15,6 +15,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from . import _native
+
 
 @dataclass
 class PivotResult:
@@ -23,9 +25,15 @@ class PivotResult:
     rms_mm: float                # RMS residual; a good calibration is well under 0.5 mm
 
 
-def pivot_calibration(poses: list[np.ndarray]) -> PivotResult:
+def pivot_calibration(poses: list[np.ndarray], backend: str = "numpy") -> PivotResult:
+    """``backend="native"`` runs the C++ core (normal equations + Cholesky)."""
     if len(poses) < 3:
         raise ValueError("need at least 3 poses")
+    if backend == "native":
+        tip, pivot, rms = _native.pivot_calibration(poses)
+        return PivotResult(tip, pivot, rms)
+    if backend != "numpy":
+        raise ValueError(f"unknown backend {backend!r}")
     A, b = [], []
     for T in poses:
         A.append(np.hstack([T[:3, :3], -np.eye(3)]))

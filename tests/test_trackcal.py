@@ -92,3 +92,35 @@ def test_predicted_tre_grows_away_from_fiducials():
     assert far > near > 0
     # At the centroid TRE ~ FLE / sqrt(N).
     assert near == pytest.approx(0.2 / 2, rel=1e-6)
+
+
+from trackcal import _native
+
+native = pytest.mark.skipif(not _native.available(), reason="C++ library not built (see README)")
+
+
+@native
+def test_native_paired_point_matches_numpy(rng):
+    src = rng.uniform(-50, 50, (6, 3))
+    dst = tf.apply(tf.random(rng), src) + rng.normal(0, 0.2, (6, 3))
+    assert np.allclose(paired_point(src, dst, "native"), paired_point(src, dst), atol=1e-9)
+
+
+@native
+def test_native_pivot_matches_numpy(rng):
+    poses = simulate.pivot_poses(np.array([1.0, -2, -170]), np.array([0, 0, -1000.0]), rng)
+    a, b = pivot_calibration(poses), pivot_calibration(poses, "native")
+    assert np.allclose(a.tip_in_tool, b.tip_in_tool, atol=1e-7)
+    assert np.allclose(a.pivot_in_world, b.pivot_in_world, atol=1e-7)
+    assert a.rms_mm == pytest.approx(b.rms_mm, abs=1e-9)
+
+
+@native
+def test_native_identify_matches_numpy(rng):
+    arrays = [MarkerArray("probe", simulate.PROBE_ARRAY), MarkerArray("robot", simulate.ROBOT_ARRAY),
+              MarkerArray("patient", simulate.PATIENT_REF)]
+    cloud = np.vstack([simulate.observe(a.geometry, tf.random(rng, 60, 300), rng, 0.1) for a in arrays])
+    for a in arrays:
+        d_py, d_cc = identify(cloud, a), identify(cloud, a, backend="native")
+        assert d_py.indices == d_cc.indices
+        assert np.allclose(d_py.pose, d_cc.pose, atol=1e-9)

@@ -13,6 +13,7 @@ from itertools import permutations
 
 import numpy as np
 
+from . import _native
 from .registration import fre, paired_point
 
 
@@ -43,9 +44,20 @@ class Detection:
     fre_mm: float
 
 
-def identify(points: np.ndarray, array: MarkerArray, max_fre_mm: float = 1.0) -> Detection | None:
-    """Find ``array`` among ``points``. Returns None if no labelling fits well enough."""
+def identify(points: np.ndarray, array: MarkerArray, max_fre_mm: float = 1.0,
+             backend: str = "numpy") -> Detection | None:
+    """Find ``array`` among ``points``. Returns None if no labelling fits well enough.
+
+    ``backend="native"`` runs the C++ depth-first search, which prunes labellings
+    as soon as a distance mismatch exceeds the best found so far. It is much
+    faster when the camera sees many spheres.
+    """
     points = np.asarray(points, float)
+    if backend == "native":
+        hit = _native.identify(points, array.geometry, max_fre_mm)
+        return None if hit is None else Detection(array.name, hit[1], hit[0], hit[2])
+    if backend != "numpy":
+        raise ValueError(f"unknown backend {backend!r}")
     n = len(array.geometry)
     if len(points) < n:
         return None

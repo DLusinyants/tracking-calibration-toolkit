@@ -17,14 +17,23 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import _native
 from . import transforms as tf
 
 
-def paired_point(source: np.ndarray, target: np.ndarray) -> np.ndarray:
-    """Least-squares rigid transform T with T(source) ~= target (Arun / Umeyama SVD)."""
+def paired_point(source: np.ndarray, target: np.ndarray, backend: str = "numpy") -> np.ndarray:
+    """Least-squares rigid transform T with T(source) ~= target.
+
+    ``backend="numpy"`` uses the SVD method (Arun / Umeyama); ``"native"`` uses
+    the C++ core's closed-form quaternion method (Horn). Both give the same answer.
+    """
     source, target = np.asarray(source, float), np.asarray(target, float)
     if source.shape != target.shape or source.shape[0] < 3:
         raise ValueError("need at least 3 paired points of the same shape")
+    if backend == "native":
+        return _native.paired_point(source, target)[0]
+    if backend != "numpy":
+        raise ValueError(f"unknown backend {backend!r}")
     cs, ct = source.mean(axis=0), target.mean(axis=0)
     H = (source - cs).T @ (target - ct)
     U, _, Vt = np.linalg.svd(H)
