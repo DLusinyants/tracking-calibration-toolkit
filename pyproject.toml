@@ -1,0 +1,12 @@
+[project]
+name = "trackcal"
+version = "0.1.0"
+description = "Optical tracking calibration for surgical navigation"
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.24", "scipy>=1.10", "opencv-python>=4.7"]
+
+[tool.setuptools]
+packages = ["trackcal"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
