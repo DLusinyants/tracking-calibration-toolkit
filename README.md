@@ -7,7 +7,7 @@ The calibration chain behind optical surgical navigation:
 3. where the marker array sits on the robot, and
 4. how accurately the patient has been registered.
 
-Everything is tested on simulated tracker data with realistic noise.
+Each step is validated against tracker data with known ground truth and realistic noise.
 
 ## What it does
 
